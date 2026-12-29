@@ -142,7 +142,7 @@ pub fn init() -> Result<()> {
         for exercise_info in &info_file.exercises {
             di.with_push(
                 exercise_info.dir.context("Official exercise not nested")?,
-                |di| di.file(&exercise_info.filename(), INIT_SOLUTION_FILE),
+                |di| di.file(&exercise_info.file_name(), INIT_SOLUTION_FILE),
             )?;
         }
         Ok(())

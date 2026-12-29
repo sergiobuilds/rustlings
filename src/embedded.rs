@@ -1,5 +1,4 @@
-use anyhow::{Context, Result};
-use std::fs;
+use anyhow::Result;
 
 use crate::{dir_initializer::DirInitializer, info_file::ExerciseInfo};
 
@@ -30,12 +29,6 @@ pub struct ExerciseDir {
     readme: &'static [u8],
 }
 
-impl ExerciseDir {
-    fn init_on_disk(&self, di: &mut DirInitializer) -> Result<()> {
-        di.dir(self.name, |di| di.file("README.md", self.readme))
-    }
-}
-
 /// All embedded files.
 pub struct EmbeddedFiles {
     /// The content of the `info.toml` file.
@@ -54,13 +47,13 @@ impl EmbeddedFiles {
         di.dir("exercises", |di| {
             di.file("README.md", include_bytes!("../exercises/README.md"))?;
             for dir in self.exercise_dirs {
-                dir.init_on_disk(di)?;
+                di.dir(dir.name, |di| di.file("README.md", dir.readme))?;
             }
 
             for (exercise_info, exercise_files) in exercise_infos.iter().zip(self.exercise_files) {
                 let dir = &self.exercise_dirs[exercise_files.dir_ind];
                 di.with_push(dir.name, |di| {
-                    di.file(&exercise_info.filename(), exercise_files.exercise)?;
+                    di.file(&exercise_info.file_name(), exercise_files.exercise)?;
                     for InputFile { name, content } in exercise_files.input_files {
                         di.file(name, content)?;
                     }
@@ -71,28 +64,29 @@ impl EmbeddedFiles {
         })
     }
 
-    pub fn write_exercise_to_disk(&self, exercise_ind: usize, path: &str) -> Result<()> {
+    pub fn write_exercise_to_disk(&self, exercise_ind: usize, file_name: &str) -> Result<()> {
         let exercise_files = &self.exercise_files[exercise_ind];
         let dir = &self.exercise_dirs[exercise_files.dir_ind];
 
         let mut di = DirInitializer::build("exercises")?;
-        dir.init_on_disk(&mut di)?;
-        fs::write(path, exercise_files.exercise)
-            .with_context(|| format!("Failed to write the exercise file {path}"))
+        di.dir(dir.name, |di| {
+            di.file("README.md", dir.readme)?;
+            di.file(file_name, exercise_files.exercise)
+        })
     }
 
     /// Write the solution file to disk and return its path.
     pub fn write_solution_to_disk(
         &self,
         exercise_ind: usize,
-        exercise_filename: &str,
+        exercise_file_name: &str,
     ) -> Result<()> {
         let exercise_files = &self.exercise_files[exercise_ind];
         let dir = &self.exercise_dirs[exercise_files.dir_ind];
 
         let mut di = DirInitializer::build("solutions")?;
         di.dir(dir.name, |di| {
-            di.file(exercise_filename, exercise_files.solution)
+            di.file(exercise_file_name, exercise_files.solution)
         })?;
 
         Ok(())
