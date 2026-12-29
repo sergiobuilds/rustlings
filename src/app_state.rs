@@ -18,7 +18,7 @@ use crate::{
     cmd::{CmdRunner, DEFAULT_TIMEOUT},
     editor::{Editor, EditorJoinHandle, TermProgram},
     embedded::EMBEDDED_FILES,
-    exercise::{Exercise, RunnableExercise},
+    exercise::{Exercise, sol_path},
     info_file::ExerciseInfo,
     term::{self, CheckProgressVisualizer},
 };
@@ -387,14 +387,13 @@ impl AppState {
         }
 
         let current_exercise = self.current_exercise();
+        let sol_path = sol_path(current_exercise.dir, current_exercise.name);
 
         if self.official_exercises {
             EMBEDDED_FILES
                 .write_solution_to_disk(self.current_exercise_ind, current_exercise.file_name)?;
-            Ok(Some(current_exercise.sol_path()))
+            Ok(Some(sol_path))
         } else {
-            let sol_path = current_exercise.sol_path();
-
             if Path::new(&sol_path).exists() {
                 return Ok(Some(sol_path));
             }

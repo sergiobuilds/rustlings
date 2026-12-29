@@ -2,10 +2,7 @@ use anyhow::{Context, Error, Result, bail};
 use serde::Deserialize;
 use std::{fs, io::ErrorKind};
 
-use crate::{
-    embedded::{EMBEDDED_FILES, InputFile},
-    exercise::RunnableExercise,
-};
+use crate::embedded::EMBEDDED_FILES;
 
 /// Deserialized from the `info.toml` file.
 #[derive(Deserialize)]
@@ -63,29 +60,6 @@ impl ExerciseInfo<'_> {
         file_name.push_str(self.name);
         file_name.push_str(".rs");
         file_name
-    }
-}
-
-impl RunnableExercise for ExerciseInfo<'_> {
-    fn name(&self) -> &str {
-        self.name
-    }
-
-    fn dir(&self) -> Option<&str> {
-        self.dir
-    }
-
-    fn strict_clippy(&self) -> bool {
-        self.strict_clippy
-    }
-
-    fn test(&self) -> bool {
-        self.test
-    }
-
-    fn embedded_input_files(&self) -> &[InputFile] {
-        // We don't have the input files embedded for communtiy exercises.
-        &[]
     }
 }
 

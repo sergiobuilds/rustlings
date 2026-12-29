@@ -13,7 +13,7 @@ use crate::{
     CURRENT_FORMAT_VERSION,
     cargo_toml::{BINS_BUFFER_CAPACITY, append_bins, bins_start_end_ind},
     cmd::{CmdRunner, LONG_TIMEOUT},
-    exercise::{OUTPUT_CAPACITY, RunnableExercise},
+    exercise::{OUTPUT_CAPACITY, sol_path},
     info_file::{ExerciseInfo, InfoFile},
     term::ProgressCounter,
 };
@@ -296,7 +296,7 @@ fn check_solutions(
         .iter()
         .map(|exercise_info| {
             thread::Builder::new().spawn(move || {
-                let sol_path = exercise_info.sol_path();
+                let sol_path = sol_path(exercise_info.dir, exercise_info.name);
                 if !Path::new(&sol_path).exists() {
                     if require_solutions {
                         return SolutionCheck::Err(anyhow!(

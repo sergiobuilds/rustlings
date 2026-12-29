@@ -15,7 +15,7 @@ use std::{
 use crate::{
     app_state::{AppState, ExercisesProgress},
     clear_terminal,
-    exercise::{OUTPUT_CAPACITY, RunnableExercise, solution_link_line},
+    exercise::{OUTPUT_CAPACITY, solution_link_line},
     term::progress_bar,
     watch::{InputPauseGuard, WatchEvent, terminal_event::terminal_event_handler},
 };
