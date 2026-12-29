@@ -57,6 +57,7 @@ impl DirInitializer {
     pub fn shared(&mut self) -> Result<()> {
         self.file("rust-analyzer.toml", RUST_ANALYZER_TOML)?;
         self.dir(".vscode", |di| {
+            di.file("settings.json", VS_CODE_SETTINGS_JSON)?;
             di.file("extensions.json", VS_CODE_EXTENSIONS_JSON)?;
             di.dir("extensions", |di| {
                 di.dir("rustlings", |di| {
@@ -70,7 +71,8 @@ impl DirInitializer {
                     )
                 })
             })
-        })
+        })?;
+        self.dir(".zed", |di| di.file("settings.json", ZED_SETTINGS_JSON))
     }
 }
 
@@ -202,7 +204,6 @@ pub fn init() -> Result<()> {
 
     di.file(".gitignore", GITIGNORE)?;
     di.file("README.md", README)?;
-
     di.shared()?;
 
     if init_git {
@@ -246,9 +247,38 @@ const INIT_SOLUTION_FILE: &[u8] = b"fn main() {
 }
 ";
 
-pub const RUST_ANALYZER_TOML: &[u8] = br#"check.command = "clippy"
-check.extraArgs = ["--profile", "test"]
-cargo.targetDir = true
+pub const RUST_ANALYZER_TOML: &[u8] = br#"cargo.targetDir = true
+cargo.allTargets = false
+check.command = "clippy"
+check.allTargets = false
+"#;
+
+const VS_CODE_SETTINGS_JSON: &[u8] = br#"{
+  "chat.disableAIFeatures": true,
+  "rust-analyzer.cargo.targetDir": true,
+  "rust-analyzer.cargo.allTargets": false,
+  "rust-analyzer.check.command": "clippy",
+  "rust-analyzer.check.allTargets": false
+}
+"#;
+
+const ZED_SETTINGS_JSON: &[u8] = br#"{
+  "disable_ai": true,
+  "lsp": {
+    "rust-analyzer": {
+      "initialization_options": {
+        "cargo": {
+          "targetDir": true,
+          "allTargets": false
+        },
+        "check": {
+          "command": "clippy",
+          "allTargets": false
+        }
+      }
+    }
+  }
+}
 "#;
 
 const GITIGNORE: &[u8] = b"Cargo.lock
