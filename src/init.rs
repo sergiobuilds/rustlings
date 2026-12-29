@@ -4,10 +4,9 @@ use crossterm::{
     style::{Attribute, Color, ResetColor, SetAttribute, SetForegroundColor},
 };
 use std::{
-    env::{current_dir, set_current_dir},
-    fs::{self, create_dir},
+    fs,
     io::{self, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 
@@ -15,6 +14,40 @@ use crate::{
     cargo_toml::updated_cargo_toml, embedded::EMBEDDED_FILES, exercise::RunnableExercise,
     info_file::InfoFile, term::press_enter_prompt,
 };
+
+pub struct DirInitializer(PathBuf);
+
+impl DirInitializer {
+    pub fn build<P: Into<PathBuf>>(dir: P) -> Result<Self> {
+        let dir = dir.into();
+        fs::create_dir(&dir)
+            .with_context(|| format!("Failed to create the directory {}", dir.display()))?;
+
+        Ok(Self(dir))
+    }
+
+    pub fn with_push<P: AsRef<Path>, T>(&mut self, path: P, f: impl FnOnce(&mut Self) -> T) -> T {
+        self.0.push(path);
+        let res = f(self);
+        self.0.pop();
+        res
+    }
+
+    pub fn dir(&mut self, dir: &str, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
+        self.with_push(dir, |di| {
+            fs::create_dir(&di.0)
+                .with_context(|| format!("Failed to create the directory {}", di.0.display()))?;
+            f(di)
+        })
+    }
+
+    pub fn file<C: AsRef<[u8]>>(&mut self, file_name: &str, content: C) -> Result<()> {
+        self.with_push(file_name, |di| {
+            fs::write(&di.0, content)
+                .with_context(|| format!("Failed to create the file {}", di.0.display()))
+        })
+    }
+}
 
 pub fn init() -> Result<()> {
     let rustlings_dir = Path::new("rustlings");
@@ -109,32 +142,23 @@ pub fn init() -> Result<()> {
         press_enter_prompt(&mut stdout)?;
     }
 
-    create_dir(rustlings_dir).context("Failed to create the `rustlings/` directory")?;
-    set_current_dir(rustlings_dir)
-        .context("Failed to change the current directory to `rustlings/`")?;
+    let mut di = DirInitializer::build(rustlings_dir)?;
 
     let info_file = InfoFile::parse()?;
     EMBEDDED_FILES
         .init_exercises_dir(&info_file.exercises)
-        .context("Failed to initialize the `rustlings/exercises` directory")?;
+        .context("Failed to initialize the `exercises/` directory")?;
 
-    create_dir("solutions").context("Failed to create the `solutions/` directory")?;
-    fs::write(
-        "solutions/README.md",
-        include_bytes!("../solutions/README.md"),
-    )
-    .context("Failed to create the file rustlings/solutions/README.md")?;
-    for dir in EMBEDDED_FILES.exercise_dirs {
-        let mut dir_path = String::with_capacity(10 + dir.name.len());
-        dir_path.push_str("solutions/");
-        dir_path.push_str(dir.name);
-        create_dir(&dir_path)
-            .with_context(|| format!("Failed to create the directory {dir_path}"))?;
-    }
+    di.dir("solutions", |di| {
+        di.file("README.md", include_bytes!("../solutions/README.md"))?;
+        for dir in EMBEDDED_FILES.exercise_dirs {
+            di.dir(dir.name, |_| Ok(()))?;
+        }
+        Ok(())
+    })?;
+
     for exercise_info in &info_file.exercises {
-        let solution_path = exercise_info.sol_path();
-        fs::write(&solution_path, INIT_SOLUTION_FILE)
-            .with_context(|| format!("Failed to create the file {solution_path}"))?;
+        di.file(&exercise_info.sol_path(), INIT_SOLUTION_FILE)?;
     }
 
     let current_cargo_toml = include_str!("../dev-Cargo.toml");
@@ -149,45 +173,39 @@ pub fn init() -> Result<()> {
         .context("The embedded `Cargo.toml` contains only one line")?;
     let updated_cargo_toml = updated_cargo_toml(&info_file.exercises, current_cargo_toml, b"")
         .context("Failed to generate `Cargo.toml`")?;
-    fs::write("Cargo.toml", updated_cargo_toml)
-        .context("Failed to create the file `rustlings/Cargo.toml`")?;
+    di.file("Cargo.toml", updated_cargo_toml)?;
 
-    fs::write("rust-analyzer.toml", RUST_ANALYZER_TOML)
-        .context("Failed to create the file `rustlings/rust-analyzer.toml`")?;
+    di.file("rust-analyzer.toml", RUST_ANALYZER_TOML)?;
+    di.file(".gitignore", GITIGNORE)?;
+    di.file("README.md", README)?;
 
-    fs::write(".gitignore", GITIGNORE)
-        .context("Failed to create the file `rustlings/.gitignore`")?;
+    di.dir(".vscode", |di| {
+        di.file("extensions.json", VS_CODE_EXTENSIONS_JSON)?;
+        di.dir("extensions", |di| {
+            di.dir("rustlings", |di| {
+                di.file(
+                    "package.json",
+                    include_bytes!("../vscode-extension/package.json"),
+                )?;
+                di.file(
+                    "extension.js",
+                    include_bytes!("../vscode-extension/extension.js"),
+                )
+            })
+        })
+    })?;
 
-    fs::write("README.md", README).context("Failed to create the file `rustlings/README.md`")?;
-
-    create_dir(".vscode").context("Failed to create the directory `rustlings/.vscode`")?;
-    fs::write(".vscode/extensions.json", VS_CODE_EXTENSIONS_JSON)
-        .context("Failed to create the file `rustlings/.vscode/extensions.json`")?;
-
-    fs::create_dir_all(".vscode/extensions/rustlings")
-        .context("Failed to create the directory `rustlings/.vscode/extensions/rustlings`")?;
-    fs::write(
-        ".vscode/extensions/rustlings/package.json",
-        include_bytes!("../vscode-extension/package.json"),
-    )
-    .context("Failed to create the file `rustlings/.vscode/extensions/rustlings/package.json`")?;
-    fs::write(
-        ".vscode/extensions/rustlings/extension.js",
-        include_bytes!("../vscode-extension/extension.js"),
-    )
-    .context("Failed to create the file `rustlings/.vscode/extensions/rustlings/extension.js`")?;
-
-    if init_git && let Ok(dir) = current_dir() {
-        let mut dir = dir.as_path();
+    if init_git {
+        di.0.canonicalize()
+            .context("Failed to canonicalize the path of the `rustlings/` directory")?;
+        di.0.pop();
 
         loop {
-            if dir.join(".git").exists() || dir.join(".jj").exists() {
+            if di.with_push(".git", |di| di.0.exists()) || di.with_push(".jj", |di| di.0.exists()) {
                 break;
             }
 
-            if let Some(parent) = dir.parent() {
-                dir = parent;
-            } else {
+            if !di.0.pop() {
                 // Ignore any Git error because Git initialization is not required.
                 let _ = Command::new("git")
                     .arg("init")
