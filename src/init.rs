@@ -6,74 +6,34 @@ use crossterm::{
 use std::{
     fs,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
 };
 
 use crate::{
-    cargo_toml::updated_cargo_toml, embedded::EMBEDDED_FILES, exercise::RunnableExercise,
+    cargo_toml::updated_cargo_toml, dir_initializer::DirInitializer, embedded::EMBEDDED_FILES,
     info_file::InfoFile, term::press_enter_prompt,
 };
 
-pub struct DirInitializer(PathBuf);
-
-impl AsRef<Path> for DirInitializer {
-    fn as_ref(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl DirInitializer {
-    pub fn build<P: Into<PathBuf>>(dir: P) -> Result<Self> {
-        let dir = dir.into();
-        fs::create_dir(&dir)
-            .with_context(|| format!("Failed to create the directory {}", dir.display()))?;
-
-        Ok(Self(dir))
-    }
-
-    pub fn with_push<P: AsRef<Path>, T>(&mut self, path: P, f: impl FnOnce(&mut Self) -> T) -> T {
-        self.0.push(path);
-        let res = f(self);
-        self.0.pop();
-        res
-    }
-
-    pub fn dir(&mut self, dir: &str, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
-        self.with_push(dir, |di| {
-            fs::create_dir(&di)
-                .with_context(|| format!("Failed to create the directory {}", di.0.display()))?;
-            f(di)
-        })
-    }
-
-    pub fn file<C: AsRef<[u8]>>(&mut self, file_name: &str, content: C) -> Result<()> {
-        self.with_push(file_name, |di| {
-            fs::write(&di, content)
-                .with_context(|| format!("Failed to create the file {}", di.0.display()))
-        })
-    }
-
-    pub fn shared(&mut self) -> Result<()> {
-        self.file("rust-analyzer.toml", RUST_ANALYZER_TOML)?;
-        self.dir(".vscode", |di| {
-            di.file("settings.json", VS_CODE_SETTINGS_JSON)?;
-            di.file("extensions.json", VS_CODE_EXTENSIONS_JSON)?;
-            di.dir("extensions", |di| {
-                di.dir("rustlings", |di| {
-                    di.file(
-                        "package.json",
-                        include_bytes!("../vscode-extension/package.json"),
-                    )?;
-                    di.file(
-                        "extension.js",
-                        include_bytes!("../vscode-extension/extension.js"),
-                    )
-                })
+pub fn shared_init(di: &mut DirInitializer) -> Result<()> {
+    di.file("rust-analyzer.toml", RUST_ANALYZER_TOML)?;
+    di.dir(".vscode", |di| {
+        di.file("settings.json", VS_CODE_SETTINGS_JSON)?;
+        di.file("extensions.json", VS_CODE_EXTENSIONS_JSON)?;
+        di.dir("extensions", |di| {
+            di.dir("rustlings", |di| {
+                di.file(
+                    "package.json",
+                    include_bytes!("../vscode-extension/package.json"),
+                )?;
+                di.file(
+                    "extension.js",
+                    include_bytes!("../vscode-extension/extension.js"),
+                )
             })
-        })?;
-        self.dir(".zed", |di| di.file("settings.json", ZED_SETTINGS_JSON))
-    }
+        })
+    })?;
+    di.dir(".zed", |di| di.file("settings.json", ZED_SETTINGS_JSON))
 }
 
 pub fn init() -> Result<()> {
@@ -169,24 +129,24 @@ pub fn init() -> Result<()> {
         press_enter_prompt(&mut stdout)?;
     }
 
-    let mut di = DirInitializer::build(rustlings_dir)?;
-
     let info_file = InfoFile::parse()?;
-    EMBEDDED_FILES
-        .init_exercises_dir(&info_file.exercises)
-        .context("Failed to initialize the `exercises/` directory")?;
+    let mut di = DirInitializer::build(rustlings_dir)?;
+    EMBEDDED_FILES.init_exercises_dir(&info_file.exercises, &mut di)?;
 
     di.dir("solutions", |di| {
         di.file("README.md", include_bytes!("../solutions/README.md"))?;
         for dir in EMBEDDED_FILES.exercise_dirs {
             di.dir(dir.name, |_| Ok(()))?;
         }
+
+        for exercise_info in &info_file.exercises {
+            di.with_push(
+                exercise_info.dir.context("Official exercise not nested")?,
+                |di| di.file(&exercise_info.filename(), INIT_SOLUTION_FILE),
+            )?;
+        }
         Ok(())
     })?;
-
-    for exercise_info in &info_file.exercises {
-        di.file(&exercise_info.sol_path(), INIT_SOLUTION_FILE)?;
-    }
 
     let current_cargo_toml = include_str!("../dev-Cargo.toml");
     // Skip the first line (comment).
@@ -204,19 +164,26 @@ pub fn init() -> Result<()> {
 
     di.file(".gitignore", GITIGNORE)?;
     di.file("README.md", README)?;
-    di.shared()?;
+    shared_init(&mut di)?;
 
     if init_git {
-        di.0.canonicalize()
-            .context("Failed to canonicalize the path of the `rustlings/` directory")?;
-        di.0.pop();
+        let mut dir = di.canonicalize()?;
+        dir.pop();
 
         loop {
-            if di.with_push(".git", |di| di.0.exists()) || di.with_push(".jj", |di| di.0.exists()) {
+            dir.push(".git");
+            if dir.exists() {
                 break;
             }
+            dir.pop();
 
-            if !di.0.pop() {
+            dir.push(".jj");
+            if dir.exists() {
+                break;
+            }
+            dir.pop();
+
+            if !dir.pop() {
                 // Ignore any Git error because Git initialization is not required.
                 let _ = Command::new("git")
                     .arg("init")

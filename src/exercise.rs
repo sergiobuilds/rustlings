@@ -71,6 +71,7 @@ pub struct Exercise {
     pub name: &'static str,
     pub dir: Option<&'static str>,
     pub embedded_input_files: &'static [InputFile],
+    pub filename: &'static str,
     /// Path of the exercise file starting with the `exercises/` directory.
     pub path: &'static str,
     pub canonical_path: Option<String>,

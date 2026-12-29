@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use std::{path::PathBuf, process::Command};
 
-use crate::{CURRENT_FORMAT_VERSION, init::DirInitializer};
+use crate::{CURRENT_FORMAT_VERSION, dir_initializer::DirInitializer, init};
 
 pub fn new(dir: PathBuf, no_git: bool) -> Result<()> {
     let mut di = DirInitializer::build(dir)?;
@@ -19,7 +19,7 @@ pub fn new(dir: PathBuf, no_git: bool) -> Result<()> {
     di.file("Cargo.toml", CARGO_TOML)?;
     di.file(".gitignore", GITIGNORE)?;
     di.file("README.md", README)?;
-    di.shared()?;
+    init::shared_init(&mut di)?;
 
     if !no_git
         && !Command::new("git")
