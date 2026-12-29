@@ -17,6 +17,12 @@ use crate::{
 
 pub struct DirInitializer(PathBuf);
 
+impl AsRef<Path> for DirInitializer {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
 impl DirInitializer {
     pub fn build<P: Into<PathBuf>>(dir: P) -> Result<Self> {
         let dir = dir.into();
@@ -35,7 +41,7 @@ impl DirInitializer {
 
     pub fn dir(&mut self, dir: &str, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
         self.with_push(dir, |di| {
-            fs::create_dir(&di.0)
+            fs::create_dir(&di)
                 .with_context(|| format!("Failed to create the directory {}", di.0.display()))?;
             f(di)
         })
@@ -43,8 +49,27 @@ impl DirInitializer {
 
     pub fn file<C: AsRef<[u8]>>(&mut self, file_name: &str, content: C) -> Result<()> {
         self.with_push(file_name, |di| {
-            fs::write(&di.0, content)
+            fs::write(&di, content)
                 .with_context(|| format!("Failed to create the file {}", di.0.display()))
+        })
+    }
+
+    pub fn shared(&mut self) -> Result<()> {
+        self.file("rust-analyzer.toml", RUST_ANALYZER_TOML)?;
+        self.dir(".vscode", |di| {
+            di.file("extensions.json", VS_CODE_EXTENSIONS_JSON)?;
+            di.dir("extensions", |di| {
+                di.dir("rustlings", |di| {
+                    di.file(
+                        "package.json",
+                        include_bytes!("../vscode-extension/package.json"),
+                    )?;
+                    di.file(
+                        "extension.js",
+                        include_bytes!("../vscode-extension/extension.js"),
+                    )
+                })
+            })
         })
     }
 }
@@ -175,25 +200,10 @@ pub fn init() -> Result<()> {
         .context("Failed to generate `Cargo.toml`")?;
     di.file("Cargo.toml", updated_cargo_toml)?;
 
-    di.file("rust-analyzer.toml", RUST_ANALYZER_TOML)?;
     di.file(".gitignore", GITIGNORE)?;
     di.file("README.md", README)?;
 
-    di.dir(".vscode", |di| {
-        di.file("extensions.json", VS_CODE_EXTENSIONS_JSON)?;
-        di.dir("extensions", |di| {
-            di.dir("rustlings", |di| {
-                di.file(
-                    "package.json",
-                    include_bytes!("../vscode-extension/package.json"),
-                )?;
-                di.file(
-                    "extension.js",
-                    include_bytes!("../vscode-extension/extension.js"),
-                )
-            })
-        })
-    })?;
+    di.shared()?;
 
     if init_git {
         di.0.canonicalize()
