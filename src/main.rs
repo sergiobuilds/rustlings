@@ -55,11 +55,7 @@ fn main() -> Result<ExitCode> {
         return Ok(ExitCode::FAILURE);
     }
 
-    let info_file = InfoFile::parse()?;
-
-    if info_file.format_version > CURRENT_FORMAT_VERSION {
-        bail!(FORMAT_VERSION_HIGHER_ERR);
-    }
+    let (info_file, official_exercises) = InfoFile::parse()?;
 
     let term_program = TermProgram::from_env();
     let editor = if args.no_editor {
@@ -73,6 +69,7 @@ fn main() -> Result<ExitCode> {
         info_file.final_message,
         editor,
         term_program,
+        official_exercises,
     )?;
 
     // Show the welcome message if the state file doesn't exist yet.
@@ -188,11 +185,6 @@ const OLD_METHOD_ERR: &str =
 The new method doesn't include cloning the Rustlings' repository.
 Please follow the instructions in `README.md`:
 https://github.com/rust-lang/rustlings#getting-started";
-
-const FORMAT_VERSION_HIGHER_ERR: &str =
-    "The format version specified in the `info.toml` file is higher than the last one supported.
-It is possible that you have an outdated version of Rustlings.
-Try to install the latest Rustlings version first.";
 
 const PRE_INIT_MSG: &str = r"
        Welcome to...

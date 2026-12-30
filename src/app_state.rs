@@ -68,6 +68,7 @@ impl AppState {
         final_message: String,
         editor: Option<Editor>,
         term_program: Option<TermProgram>,
+        official_exercises: bool,
     ) -> Result<(Self, StateFileStatus)> {
         let cmd_runner = CmdRunner::build(DEFAULT_TIMEOUT)?;
         let mut state_file = OpenOptions::new()
@@ -81,7 +82,6 @@ impl AppState {
             })?;
 
         let dir_canonical_path = term::canonicalize("exercises");
-        let official_exercises = !Path::new("info.toml").exists();
         let mut exercises = exercises(exercise_infos, dir_canonical_path, official_exercises);
 
         let mut current_exercise_ind = 0;

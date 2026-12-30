@@ -187,7 +187,11 @@ impl Exercise {
 
     /// Compile, check and run the exercise's solution.
     /// The output is written to the `output` buffer after clearing it.
-    fn run_solution(&self, output: Option<&mut Vec<u8>>, cmd_runner: &CmdRunner) -> Result<bool> {
+    pub fn run_solution(
+        &self,
+        output: Option<&mut Vec<u8>>,
+        cmd_runner: &CmdRunner,
+    ) -> Result<bool> {
         let mut bin_name = String::with_capacity(self.info.name.len() + 4);
         bin_name.push_str(self.info.name);
         bin_name.push_str("_sol");
