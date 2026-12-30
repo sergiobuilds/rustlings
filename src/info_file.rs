@@ -31,13 +31,13 @@ const fn default_true() -> bool {
 }
 
 impl ExerciseInfo<'_> {
-    /// Path to the exercise file starting with the `exercises/` directory.
-    pub fn path(&self) -> String {
+    fn path(&self, prefix: &str) -> String {
+        // "exercises/".len() == "solutions/".len() == 10
         let mut path = if let Some(dir) = self.dir {
             // 14 = 10 + 1 + 3
             // exercises/ + / + .rs
             let mut path = String::with_capacity(14 + dir.len() + self.name.len());
-            path.push_str("exercises/");
+            path.push_str(prefix);
             path.push_str(dir);
             path.push('/');
             path
@@ -45,7 +45,7 @@ impl ExerciseInfo<'_> {
             // 13 = 10 + 3
             // exercises/ + .rs
             let mut path = String::with_capacity(13 + self.name.len());
-            path.push_str("exercises/");
+            path.push_str(prefix);
             path
         };
 
@@ -53,6 +53,16 @@ impl ExerciseInfo<'_> {
         path.push_str(".rs");
 
         path
+    }
+
+    /// Path to the exercise file starting with the `exercises/` directory.
+    pub fn exercise_path(&self) -> String {
+        self.path("exercises/")
+    }
+
+    /// Path to the solution file starting with the `solutions/` directory.
+    pub fn sol_path(&self) -> String {
+        self.path("solutions/")
     }
 
     pub fn file_name(&self) -> String {

@@ -109,7 +109,7 @@ fn main() -> Result<ExitCode> {
                     &*app_state
                         .exercises()
                         .iter()
-                        .map(|exercise| exercise.name.as_bytes())
+                        .map(|exercise| exercise.info.name.as_bytes())
                         .collect::<Vec<_>>()
                         .leak(),
                 )
@@ -173,7 +173,7 @@ fn main() -> Result<ExitCode> {
             current_exercise.terminal_file_link(&mut stdout, app_state.emit_file_links())?;
 
             stdout.write_all(b"\n\nHint:\n")?;
-            stdout.write_all(current_exercise.hint.as_bytes().trim_ascii())?;
+            stdout.write_all(current_exercise.info.hint.as_bytes().trim_ascii())?;
             stdout.write_all(b"\n")?;
         }
         // Handled in an earlier match.

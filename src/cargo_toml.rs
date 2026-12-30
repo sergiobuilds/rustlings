@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use std::path::Path;
 
-use crate::{exercise::sol_path, info_file::ExerciseInfo};
+use crate::info_file::ExerciseInfo;
 
 /// Initial capacity of the bins buffer.
 pub const BINS_BUFFER_CAPACITY: usize = 1 << 14;
@@ -45,7 +45,7 @@ pub fn append_bins(
         buf.extend_from_slice(exercise_info.name.as_bytes());
         buf.extend_from_slice(b".rs\" },\n");
 
-        let sol_path = sol_path(exercise_info.dir, exercise_info.name);
+        let sol_path = exercise_info.sol_path();
         if !Path::new(&sol_path).exists() {
             continue;
         }

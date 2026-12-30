@@ -13,7 +13,7 @@ use crate::{
     CURRENT_FORMAT_VERSION,
     cargo_toml::{BINS_BUFFER_CAPACITY, append_bins, bins_start_end_ind},
     cmd::{CmdRunner, LONG_TIMEOUT},
-    exercise::{OUTPUT_CAPACITY, sol_path},
+    exercise::OUTPUT_CAPACITY,
     info_file::{ExerciseInfo, InfoFile},
     term::ProgressCounter,
 };
@@ -95,7 +95,7 @@ fn check_info_file_exercises(info_file: &InfoFile) -> Result<HashSet<PathBuf>> {
             bail!("The exercise name `{name}` is duplicated. Exercise names must all be unique");
         }
 
-        let path = exercise_info.path();
+        let path = exercise_info.exercise_path();
 
         OpenOptions::new()
             .read(true)
@@ -296,7 +296,7 @@ fn check_solutions(
         .iter()
         .map(|exercise_info| {
             thread::Builder::new().spawn(move || {
-                let sol_path = sol_path(exercise_info.dir, exercise_info.name);
+                let sol_path = exercise_info.sol_path();
                 if !Path::new(&sol_path).exists() {
                     if require_solutions {
                         return SolutionCheck::Err(anyhow!(
